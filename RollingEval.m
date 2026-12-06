@@ -48,7 +48,11 @@ dates = dates(keep);
 
 % Hourly data for ML models
 if nML > 0
-    if exist('G', 'var');  ML = G;  else;  ML = L2;  end
+    if exist('G', 'var')
+        ML = G;
+    else
+        ML = L2;
+    end
     yN_h    = [ML.yTrain(:);    ML.yTest(:)];
     yRaw_h  = [ML.yTrainRaw(:); ML.yTestRaw(:)];
     dates_h = [ML.timeTrain(:); ML.timeTest(:)];
@@ -61,7 +65,13 @@ if nML > 0
     mu_h    = ML.yTrainMean;
     sigma_h = ML.yTrainStd;
     t0_h    = ML.timeTrain(1);
-    if exist('G', 'var');  K_h = G.K;  m_h = G.m;  else;  K_h = 2;  m_h = 24;  end
+    if exist('G', 'var')
+        K_h = G.K;
+        m_h = G.m;
+    else
+        K_h = 2;
+        m_h = 24;
+    end
 end
 
 nTr   = numel(S.yTrain);
