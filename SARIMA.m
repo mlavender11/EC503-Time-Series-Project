@@ -78,10 +78,7 @@ for K = 1:Kmax
     end
     aicK(K) = fitlm(Xk, yTrain(:)).ModelCriterion.AIC;
 end
-figure;
-plot(1:Kmax, aicK, '-o');
-xlabel('K');
-ylabel('AIC'); % [output:8a3bacb4]
+figure; plot(1:Kmax, aicK, '-o'); xlabel('K'); ylabel('AIC'); title('Fourier Regression: AIC vs K') %[output:8a3bacb4]
 
 % Compute w/ chosen K value
 K = 2;
