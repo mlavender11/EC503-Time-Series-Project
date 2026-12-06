@@ -155,7 +155,7 @@ for a = 1:nU
     for s = 1:nS
         r = rmse(:, a, s);
         rows(end + 1, :) = {string(models{useModels(a), 1}), schedNames(s), ...
-                         r(hShow)', mean(r), seconds(a, s)}; %#ok<SAGROW>
+                            r(hShow)', mean(r), seconds(a, s)}; %#ok<SAGROW>
     end
 end
 T = cell2table(rows, 'VariableNames', {'Model', 'Refit', 'RMSE_h', 'MeanRMSE', 'Seconds'});
