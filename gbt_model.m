@@ -7,11 +7,13 @@
 %   sin(4pi*t/m), cos(4pi*t/m), isSunday(t)
 % Target: y(t), normalized
 
-clear; clc; close all
+clear;
+clc;
+close all;
 
 %% Load & clean data  (same 30-line setup as SARIMA.m)
 opts = detectImportOptions('LD2011_2014.txt', ...
-    'Delimiter', ';', 'DecimalSeparator', ',');
+                           'Delimiter', ';', 'DecimalSeparator', ',');
 opts = setvartype(opts, 1, 'datetime');
 opts = setvaropts(opts, 1, 'InputFormat', 'yyyy-MM-dd HH:mm:ss');
 T  = readtable('LD2011_2014.txt', opts);
@@ -30,8 +32,10 @@ yAll      = xd.(client);
 trainIdx  = tAll < cutoff;
 testIdx   = tAll >= cutoff;
 
-timeTrain  = tAll(trainIdx);  yTrainRaw = yAll(trainIdx);
-timeTest   = tAll(testIdx);   yTestRaw  = yAll(testIdx);
+timeTrain  = tAll(trainIdx);
+yTrainRaw = yAll(trainIdx);
+timeTest   = tAll(testIdx);
+yTestRaw  = yAll(testIdx);
 
 yTrainMean = mean(yTrainRaw);
 yTrainStd  = std(yTrainRaw);
@@ -53,7 +57,7 @@ Xfour   = fourierX(tTrain, K, m);
 Xsun    = double(weekday(timeTrain) == 1);   % 1 = Sunday
 
 N    = n - maxlag;
-Xgbt = zeros(N, numel(lags) + 2*K + 1);
+Xgbt = zeros(N, numel(lags) + 2 * K + 1);
 ygbt = zeros(N, 1);
 for i = 1:N
     ti              = i + maxlag;
@@ -80,9 +84,9 @@ Xtest = zeros(nTe, 7);
 ytest = zeros(nTe, 1);
 for i = 1:nTe
     ti        = n + i;
-    Xtest(i,1:2) = yAll_(ti - lags);
-    Xtest(i,3:6) = XfAll(ti, :);
-    Xtest(i,7)   = XsAll(ti);
+    Xtest(i, 1:2) = yAll_(ti - lags);
+    Xtest(i, 3:6) = XfAll(ti, :);
+    Xtest(i, 7)   = XsAll(ti);
     ytest(i)     = yAll_(ti);
 end
 mse1 = mean((predict(gbm, Xtest) - ytest).^2);
@@ -90,7 +94,7 @@ fprintf('Test-set 1-step normalized MSE: %.4f\n', mse1);
 
 %% Save
 models = {'GBT (Fourier+Sunday)', ...
-          struct('type','GBT','net',gbm,'lags',[1 7],'K',K,'m',m), ...
+          struct('type', 'GBT', 'net', gbm, 'lags', [1 7], 'K', K, 'm', m), ...
           []};
 
 save('gbt_models.mat', 'models', ...
@@ -101,9 +105,9 @@ fprintf('Saved gbt_models.mat\n');
 %% Helper
 function X = fourierX(t, K, m)
     t = t(:);
-    X = zeros(numel(t), 2*K);
+    X = zeros(numel(t), 2 * K);
     for k = 1:K
-        X(:, 2*k-1) = sin(2*pi*k*t/m);
-        X(:, 2*k)   = cos(2*pi*k*t/m);
+        X(:, 2 * k - 1) = sin(2 * pi * k * t / m);
+        X(:, 2 * k)   = cos(2 * pi * k * t / m);
     end
 end

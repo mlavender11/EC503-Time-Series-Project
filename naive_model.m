@@ -1,6 +1,6 @@
 %% Load Data
 client = 'MT_210';
-[xh,y] = load_electricity(client);
+[xh, y] = load_electricity(client);
 
 %% Weekly Naive
 snWeekly = lag(xh(:, client), 168).(client);
@@ -19,26 +19,31 @@ nMAE = MAE / mean(yTest) * 100;
 
 %%
 
-wkStart = datetime(2014,3,3);                  % try a few different weeks
+wkStart = datetime(2014, 3, 3);                  % try a few different weeks
 w = tT >= wkStart & tT < wkStart + days(7);
 
-figure
-plot(tT(w), yTest(w), 'k', tT(w), yTestPred(w), 'r--')
-legend('Actual', 'Seasonal naive (weekly)'); ylabel('kWh'); grid on
+figure;
+plot(tT(w), yTest(w), 'k', tT(w), yTestPred(w), 'r--');
+legend('Actual', 'Seasonal naive (weekly)');
+ylabel('kWh');
+grid on;
 
-
-E = timetable(tT, e, abs(e), 'VariableNames', {'Err','AbsErr'});
+E = timetable(tT, e, abs(e), 'VariableNames', {'Err', 'AbsErr'});
 Ed = retime(E, 'daily', 'mean');
 
-figure
-plot(Ed.tT, Ed.AbsErr); ylabel('Daily MAE (kWh)'); grid on
+figure;
+plot(Ed.tT, Ed.AbsErr);
+ylabel('Daily MAE (kWh)');
+grid on;
 
-byHour = groupsummary(E, 'tT', 'hourofday', 'mean', {'Err','AbsErr'});
-byDay  = groupsummary(E, 'tT', 'dayname',   'mean', {'Err','AbsErr'});
-byMonth  = groupsummary(E, 'tT', 'monthname', 'mean', {'Err','AbsErr'});
+byHour = groupsummary(E, 'tT', 'hourofday', 'mean', {'Err', 'AbsErr'});
+byDay  = groupsummary(E, 'tT', 'dayname',   'mean', {'Err', 'AbsErr'});
+byMonth  = groupsummary(E, 'tT', 'monthname', 'mean', {'Err', 'AbsErr'});
 
-figure
-histogram(e, 100); xlabel('e (kWh)'); ylabel('Count')
+figure;
+histogram(e, 100);
+xlabel('e (kWh)');
+ylabel('Count');
 
 results = table(ME, MAE, RMSE, nMAE, ...
-    'RowNames', {'SeasonalNaiveWeekly'})
+                'RowNames', {'SeasonalNaiveWeekly'});
