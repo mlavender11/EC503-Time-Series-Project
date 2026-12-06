@@ -46,7 +46,7 @@ yN = yN(keep);
 yRaw = yRaw(keep);
 dates = dates(keep);
 
-% Hourly data for ML models
+% Hourly data
 if nML > 0
     if exist('G', 'var')
         ML = G;
@@ -169,7 +169,7 @@ for i = 1:nF
 end
 
 %% Forecasts at fixed horizons (best model)
-% The same model's forecast of each day, made 1, 7 and 28 days in advance.
+% days in advance: {1, 7, 28}
 figure('Name', 'Fixed horizons');
 hold on;
 plot(dates(testIdx), yRaw(testIdx), 'k');
@@ -201,7 +201,8 @@ if nML > 0
         fprintf('Done: %s\n', mlModels{i, 1});
     end
 
-    % Benchmark: seasonal naive = repeat the last observed week (168 h)
+    % Benchmark: seasonal naive = repeat the last observed week
+    % 7*24=168 h
     Fi = nan(nAll_h, H_h);
     for o = nTr_h:nAll_h - 1
         hh = min(H_h, nAll_h - o);
@@ -252,7 +253,9 @@ function f = gbtForecast(mdl, hh, yN_hist, X_fut)
     buf = yN_hist(:);
     n = numel(buf);
     f   = zeros(hh, 1);
-    buf(end + hh) = 0;    % pre-extend (will be overwritten step by step)
+    % pre-extend
+    % will be overwritten step by step
+    buf(end + hh) = 0;
     for h = 1:hh
         t    = n + h;
         lagF = arrayfun(@(l) buf(t - l), lags);
