@@ -25,7 +25,7 @@ client = 'MT_103';
 x      = TT(:, client);
 first  = find(x.(client) > 0, 1);
 x      = x(first:end, :);
-xd     = retime(x, 'daily', 'mean');
+xd     = retime(x, 'hourly', 'mean');
 
 cutoff   = datetime(2014, 1, 1);
 tAll     = xd.Time;
