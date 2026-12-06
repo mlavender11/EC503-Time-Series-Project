@@ -231,25 +231,6 @@ if nML > 0
     T_h = addvars(T_h, namesML, 'Before', 1, 'NewVariableNames', 'Model');
     T_h.MeanRMSE = mean(rmse_h, 1)';
     T_h = sortrows(T_h, 'MeanRMSE');
-
-    testIdx_h  = nTr_h + 1:nAll_h;
-    origPlot_h = nTr_h:pathEvery * 24:nAll_h - 1;
-
-    figure('Name', 'ML models: Forecast paths (hourly)');
-    tiledlayout('flow', 'TileSpacing', 'compact');
-    for i = 1:nF_h
-        nexttile;
-        hold on;
-        plot(dates_h(testIdx_h), yRaw_h(testIdx_h), 'Color', [0.75 0.75 0.75]);
-        for o = origPlot_h
-            hh = min(H_h, nAll_h - o);
-            t  = o + (1:hh);
-            plot(dates_h(t), F_h(sub2ind([nAll_h H_h nF_h], t, 1:hh, i * ones(1, hh))), 'LineWidth', 1.1);
-        end
-        title(namesML(i), 'Interpreter', 'none', 'FontSize', 8);
-        ylabel('kW');
-        hold off;
-    end
 end
 
 %% Functions
