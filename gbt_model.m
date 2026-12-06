@@ -24,7 +24,7 @@ client = 'MT_103';
 x      = TT(:, client);
 first  = find(x.(client) > 0, 1);
 x      = x(first:end, :);
-xd     = retime(x, 'daily', 'mean');
+xd     = retime(x, 'hourly', 'mean');
 
 cutoff    = datetime(2014, 1, 1);
 tAll      = xd.Time;
@@ -43,16 +43,16 @@ yTrain     = (yTrainRaw - yTrainMean) / yTrainStd;
 yTest      = (yTestRaw  - yTrainMean) / yTrainStd;
 
 K  = 2;
-m  = 365.25;
+m  = 24;
 t0 = timeTrain(1);
 
 %% Build feature matrix
 % min lag = 7 -> start training from day 8
-lags    = [1 7];
+lags    = [1 24];
 maxlag  = max(lags);
 n       = numel(yTrain);
 
-tTrain  = days(timeTrain - t0);
+tTrain  = hours(timeTrain - t0);
 Xfour   = fourierX(tTrain, K, m);
 Xsun    = double(weekday(timeTrain) == 1);   % 1 = Sunday
 
@@ -76,7 +76,7 @@ fprintf('done.\n');
 nTe   = numel(yTest);
 yAll_ = [yTrain; yTest];
 tAll_ = [timeTrain; timeTest];
-tAllN = days(tAll_ - t0);
+tAllN = hours(tAll_ - t0);
 XfAll = fourierX(tAllN, K, m);
 XsAll = double(weekday(tAll_) == 1);
 
@@ -94,7 +94,7 @@ fprintf('Test-set 1-step normalized MSE: %.4f\n', mse1);
 
 %% Save
 models = {'GBT (Fourier+Sunday)', ...
-          struct('type', 'GBT', 'net', gbm, 'lags', [1 7], 'K', K, 'm', m), ...
+          struct('type', 'GBT', 'net', gbm, 'lags', [1 24], 'K', K, 'm', m), ...
           []};
 
 save('gbt_models.mat', 'models', ...
