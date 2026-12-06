@@ -2,18 +2,20 @@
 
 Electricity Dataset: https://doi.org/10.24432/C58C86
 
-Comparison of classical SARIMA-based models and modern ML approaches
-(Gradient-Boosted Trees, LSTM, GRU) for multi-step electricity demand
-forecasting, with analysis of refit-schedule effects on accuracy.
+Comparing classical SARIMA-based models vs. modern ML approaches
+(Gradient-Boosted Trees, LSTM, GRU) for electricity demand
+forecasting & analysis of refit-schedule effects on accuracy.
 
 ---
 
 ## Data Setup
 
-1. Download `LD2011_2014.txt` from the UCI link above.
+1. Download `LD2011_2014.txt` from [the UCI link above](https://doi.org/10.24432/C58C86).
 2. Place it in the same directory as the scripts.
-3. The file uses `;` as the column delimiter and `,` as the decimal separator.
-   MATLAB's `detectImportOptions` handles this automatically in all scripts.
+3. The file uses `;` as the column delimiter and `,` as the decimal separator, which is handled by
+   MATLAB's `detectImportOptions` automatically.
+
+### Dataset Summary
 
 The dataset records 15-minute electricity consumption (kW) for 370 Portuguese
 clients from 2011 to 2014. All scripts use **client MT_103**, aggregated to
@@ -29,6 +31,7 @@ daily averages, with 2012–2013 as training data and 2014 as the test set.
 | Econometrics Toolbox | `regARIMA`, `estimate`, `forecast`, `summarize` |
 | Statistics and Machine Learning Toolbox | `fitrensemble`, `adftest`, `fitlm` |
 | Deep Learning Toolbox | `lstmLayer`, `gruLayer`, `trainNetwork`, `predictAndUpdateState` |
+| MISS_HIT 0.9.44 (Python, via `pipx install miss_hit miss-hit-core`) | code style, linting, complexity metrics (`mh_style`, `mh_lint`, `mh_metric`) |
 
 ---
 
