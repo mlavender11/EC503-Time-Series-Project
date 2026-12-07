@@ -44,16 +44,24 @@ yTrain     = (yTrainRaw - yTrainMean) / yTrainStd;
 yTest      = (yTestRaw  - yTrainMean) / yTrainStd;
 
 %% Prepare training sequences
-% Input:  y(1), y(2), ..., y(T-1)  as a 1 x 1 x T-1 array
-% Target: y(2), y(3), ..., y(T)    as a 1 x 1 x T-1 array
-XL = reshape(yTrain(1:end - 1), 1, 1, []);
-YL = reshape(yTrain(2:end),   1, 1, []);
+% Sliding window: input  y(i:i+window_len-1), target y(i+1:i+window_len)
+% Stored as [1 x window_len x window_count] for trainNetwork
+window_len   = 168;                       % 1 week of hourly data
+N        = numel(yTrain);
+window_count = N - window_len;
+
+XL = zeros(1, window_len, window_count, 'single');
+YL = zeros(1, window_len, window_count, 'single');
+for i = 1:window_count
+    XL(1, :, i) = yTrain(i:i + window_len - 1);
+    YL(1, :, i) = yTrain(i + 1:i + window_len);
+end
 
 %% Training options
 opts_train = trainingOptions('adam', ...
                              'MaxEpochs',    50, ...
-                             'MiniBatchSize', 1, ...
-                             'Shuffle',      'never', ...
+                             'MiniBatchSize', 32, ...
+                             'Shuffle',      'every-epoch', ...
                              'Verbose',      false, ...
                              'Plots',        'none');
 
