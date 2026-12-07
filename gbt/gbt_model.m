@@ -11,31 +11,34 @@ clear;
 clc;
 close all;
 
-%% Load & clean data  (same 30-line setup as SARIMA.m)
-opts = detectImportOptions('LD2011_2014.txt', ...
-                           'Delimiter', ';', 'DecimalSeparator', ',');
-opts = setvartype(opts, 1, 'datetime');
-opts = setvaropts(opts, 1, 'InputFormat', 'yyyy-MM-dd HH:mm:ss');
-T  = readtable('LD2011_2014.txt', opts);
-T.Properties.VariableNames{1} = 'Time';
-TT = table2timetable(T, 'RowTimes', 'Time');
+%% Load & clean data  (UPDATES - same as sarimax_live.m - adjusts for DST and other errors)
+TT = dataset_loading.load_and_clean();  % cleans and aggregates to hourly
+clientName = 'MT_103';
+client = TT(:, clientName);
 
-client = 'MT_103';
-x      = TT(:, client);
-first  = find(x.(client) > 0, 1);
-x      = x(first:end, :);
-xd     = retime(x, 'hourly', 'mean');
+y = client.(clientName);
+t = client.Time;
 
-cutoff    = datetime(2014, 1, 1);
-tAll      = xd.Time;
-yAll      = xd.(client);
-trainIdx  = tAll < cutoff;
-testIdx   = tAll >= cutoff;
+% Trim to client start date
+first = find(y > 0, 1);
+t = t(first:end, :); 
+y = y(first:end, :);
 
-timeTrain  = tAll(trainIdx);
-yTrainRaw = yAll(trainIdx);
-timeTest   = tAll(testIdx);
-yTestRaw  = yAll(testIdx);
+% Train, validate, test split
+trainStart = datetime(2012, 1, 1);
+trainEnd = datetime(2013, 1, 1);
+trainIdx = t >= trainStart & t < trainEnd;
+yTrainRaw = y(trainIdx); tTrain = t(trainIdx);
+
+valStart = datetime(2013, 1, 1);
+valEnd = datetime(2014, 1, 1);
+valIdx = t >= valStart & t < valEnd;
+yValRaw = y(valIdx); tVal = t(valIdx);
+
+testStart = datetime(2014, 1, 1);
+testEnd = t(end);
+testIdx = t >= testStart & t <= testEnd;
+yTestRaw = y(testIdx); tTest = t(testIdx);
 
 yTrainMean = mean(yTrainRaw);
 yTrainStd  = std(yTrainRaw);
@@ -44,17 +47,16 @@ yTest      = (yTestRaw  - yTrainMean) / yTrainStd;
 
 K  = 2;
 m  = 24;
-t0 = timeTrain(1);
+t0 = tTrain(1);
 
 %% Build feature matrix
-% min lag = 7 -> start training from day 8
 lags    = [1 24];
 maxlag  = max(lags);
 n       = numel(yTrain);
 
-tTrain  = hours(timeTrain - t0);
-Xfour   = fourierX(tTrain, K, m);
-Xsun    = double(weekday(timeTrain) == 1);   % 1 = Sunday
+tTrainRelative  = hours(tTrain - t0);
+Xfour   = fourierX(tTrainRelative, K, m);
+Xsun    = double(weekday(tTrain) == 1);   % 1 = Sunday
 
 N    = n - maxlag;
 Xgbt = zeros(N, numel(lags) + 2 * K + 1);
@@ -75,7 +77,7 @@ fprintf('done.\n');
 %% Quick test-set sanity check (1-step ahead, in-sample horizon)
 nTe   = numel(yTest);
 yAll_ = [yTrain; yTest];
-tAll_ = [timeTrain; timeTest];
+tAll_ = [tTrain; tTest];
 tAllN = hours(tAll_ - t0);
 XfAll = fourierX(tAllN, K, m);
 XsAll = double(weekday(tAll_) == 1);
@@ -99,7 +101,7 @@ models = {'GBT (Fourier+Sunday)', ...
 
 save('gbt_models.mat', 'models', ...
      'yTrain', 'yTest', 'yTrainRaw', 'yTestRaw', ...
-     'timeTrain', 'timeTest', 'yTrainMean', 'yTrainStd', 'K', 'm');
+     'tTrain', 'tTest', 'yTrainMean', 'yTrainStd', 'K', 'm');
 fprintf('Saved gbt_models.mat\n');
 
 %% Helper
