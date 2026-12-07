@@ -6,51 +6,18 @@
 % 4. Drop clients with > 1% zero hours (pre-test data only)
 % 5. Pick numClientsToKeep clients at random with a fixed seed
 clear; clc; close all;
-rng(1);
+rng(2);
 %%
 dataFn = '../LD2011_2014.txt';
-startDate = datetime(2012,1,1);
-trainEnd  = datetime(2013,7,1);   % train: 2012-01-01 .. 2013-06-30
+startDate = datetime(2011,1,2);
+trainEnd  = datetime(2013,1,1);   % train: 2012-01-01 .. 2013-06-30
 valEnd    = datetime(2014,1,1);   % val:   2013-07-01 .. 2013-12-31
 endDate   = datetime(2015,1,1);   % test:  2014-01-01 .. 2014-12-31 (exclusive end)
 maxZeroFraction = 0.01; % drop clients with > 1% zero hours
 numClientsToKeep = 5; % number of clients to choose
-%% Load hourly data
-opts = detectImportOptions(dataFn, ...
-    'Delimiter', ';', 'DecimalSeparator', ',');
-opts = setvartype(opts, 1, 'datetime');
-opts = setvaropts(opts, 1, 'InputFormat', 'yyyy-MM-dd HH:mm:ss');
-opts = setvartype(opts, 2:numel(opts.VariableNames), 'double');
-T = readtable(dataFn, opts);
-T.Properties.VariableNames{1} = 'Time';
-TT = table2timetable(T, 'RowTimes', 'Time');
-clear T
-%% Aggregate to hourly
-% Timestamps mark the end of each 15-min interval
-% Shift to interval start so each hourly bin holds its own four readings.
-TT.Time = TT.Time - minutes(15);
-TT = retime(TT, 'hourly', 'mean'); % mean kW over the hour = kWh in that hour
-%% Fix daylight-saving errors
-X = TT.Variables;
-t = TT.Time;
-% March: the 01:00-02:00 hour is zero for every client -> interpolate
-marIdx = find(month(t) == 3 & sum(X, 2) == 0);
-for k = marIdx'
-    X(k, :) = (X(k-1, :) + X(k+1, :)) / 2;
-end
-% October: the 01:00-02:00 hour holds two hours of consumption -> halve
-for y = unique(year(t))'
-    d = datetime(y, 10, 31);
-    while weekday(d) ~= 1 % 1 = Sunday; step back to the last Sunday
-        d = d - days(1);
-    end
-    k = find(t == d + hours(1));
-    X(k, :) = X(k, :) / 2;
-end
-TT.Variables = X;
-clear X t
-%% Keep 2012-2014 and Train/Validate/Test splits
-% Many clients are not connected until 2012
+%%
+TT = load_and_clean();
+%% Keep 2011-2014 and Train/Validate/Test splits
 TT = TT(timerange(startDate, endDate), :); % [startDate, endDate)
 t = TT.Time;
 splitIdx = struct( ...
