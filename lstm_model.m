@@ -43,18 +43,18 @@ yTrainStd  = std(yTrainRaw);
 yTrain     = (yTrainRaw - yTrainMean) / yTrainStd;
 yTest      = (yTestRaw  - yTrainMean) / yTrainStd;
 
-%% Prepare training sequences (sliding window)
-% Each window: input  y(i:i+winLen-1), target y(i+1:i+winLen)
-% Stored as [1 x winLen x nWindows] for trainNetwork
-winLen   = 168;                       % 1 week of hourly data
+%% Prepare training sequences
+% Sliding window: input  y(i:i+window_len-1), target y(i+1:i+window_len)
+% Stored as [1 x window_len x window_count] for trainNetwork
+window_len   = 168;                       % 1 week of hourly data
 N        = numel(yTrain);
-nWindows = N - winLen;
+window_count = N - window_len;
 
-XL = zeros(1, winLen, nWindows, 'single');
-YL = zeros(1, winLen, nWindows, 'single');
-for i = 1:nWindows
-    XL(1, :, i) = yTrain(i        : i+winLen-1);
-    YL(1, :, i) = yTrain(i+1 : i+winLen);
+XL = zeros(1, window_len, window_count, 'single');
+YL = zeros(1, window_len, window_count, 'single');
+for i = 1:window_count
+    XL(1, :, i) = yTrain(i:i + window_len - 1);
+    YL(1, :, i) = yTrain(i + 1:i + window_len);
 end
 
 %% Training options
