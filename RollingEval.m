@@ -22,16 +22,18 @@ pathEvery = 14;    % in the path plots, draw a forecast path every N days
 
 %% Load
 S = load('sarima_models.mat');
-models = S.models;                         % {name, model, Xtrain}
+models   = S.models;                       % {name, model, Xtrain}  SARIMA only
+mlModels = {};
 if isfile('gbt_models.mat')
-    G  = load('gbt_models.mat');
-    models = [models; G.models];
+    G        = load('gbt_models.mat');
+    mlModels = [mlModels; G.models];
 end
 if isfile('lstm_models.mat')
-    L2 = load('lstm_models.mat');
-    models = [models; L2.models];
+    L2       = load('lstm_models.mat');
+    mlModels = [mlModels; L2.models];
 end
 nM     = size(models, 1);
+nML    = size(mlModels, 1);
 
 yN    = [S.yTrain(:);    S.yTest(:)];      % normalized
 yRaw  = [S.yTrainRaw(:); S.yTestRaw(:)];   % kW
@@ -43,6 +45,34 @@ keep  = dates < datetime(2015, 1, 1);
 yN = yN(keep);
 yRaw = yRaw(keep);
 dates = dates(keep);
+
+% Hourly data
+if nML > 0
+    if exist('G', 'var')
+        ML = G;
+    else
+        ML = L2;
+    end
+    yN_h    = [ML.yTrain(:);    ML.yTest(:)];
+    yRaw_h  = [ML.yTrainRaw(:); ML.yTestRaw(:)];
+    dates_h = [ML.timeTrain(:); ML.timeTest(:)];
+    keep_h  = dates_h < datetime(2015, 1, 1);
+    yN_h    = yN_h(keep_h);
+    yRaw_h  = yRaw_h(keep_h);
+    dates_h = dates_h(keep_h);
+    nTr_h   = numel(ML.yTrain);
+    nAll_h  = numel(yN_h);
+    mu_h    = ML.yTrainMean;
+    sigma_h = ML.yTrainStd;
+    t0_h    = ML.timeTrain(1);
+    if exist('G', 'var')
+        K_h = G.K;
+        m_h = G.m;
+    else
+        K_h = 2;
+        m_h = 24;
+    end
+end
 
 nTr   = numel(S.yTrain);
 nAll  = numel(yN);
@@ -139,7 +169,7 @@ for i = 1:nF
 end
 
 %% Forecasts at fixed horizons (best model)
-% The same model's forecast of each day, made 1, 7 and 28 days in advance.
+% days in advance: {1, 7, 28}
 figure('Name', 'Fixed horizons');
 hold on;
 plot(dates(testIdx), yRaw(testIdx), 'k');
@@ -151,6 +181,58 @@ legend('Actual', '1 day ahead', '7 days ahead', sprintf('%d days ahead', H), ...
 title("Forecasts at fixed horizons: " + names(iBest), 'Interpreter', 'none');
 ylabel('kW');
 hold off;
+
+%% ML models (hourly rolling evaluation)
+if nML > 0
+    H_h       = H * 24;   % same 4-week lookahead expressed in hours
+    namesML   = [string(mlModels(:, 1)); "Seasonal naive (hourly)"];
+    nF_h      = nML + 1;
+
+    F_h = nan(nAll_h, H_h, nF_h);
+    for i = 1:nML
+        X  = buildX_h(dates_h, t0_h, K_h, m_h, regTypeFromName(mlModels{i, 1}));
+        Fi = nan(nAll_h, H_h);
+        for o = nTr_h:nAll_h - 1              % o = last observed hour
+            hh = min(H_h, nAll_h - o);
+            f  = forecastGeneric(mlModels{i, 2}, hh, yN_h(1:o), X(1:o, :), X(o + 1:o + hh, :));
+            Fi(sub2ind([nAll_h H_h], o + (1:hh), 1:hh)) = f * sigma_h + mu_h;
+        end
+        F_h(:, :, i) = Fi;
+        fprintf('Done: %s\n', mlModels{i, 1});
+    end
+
+    % Benchmark: seasonal naive = repeat the last observed week
+    % 7*24=168 h
+    Fi = nan(nAll_h, H_h);
+    for o = nTr_h:nAll_h - 1
+        hh = min(H_h, nAll_h - o);
+        lastWeek = yRaw_h(o - 167:o);
+        Fi(sub2ind([nAll_h H_h], o + (1:hh), 1:hh)) = lastWeek(mod(0:hh - 1, 168) + 1);
+    end
+    F_h(:, :, nF_h) = Fi;
+
+    E_h      = yRaw_h - F_h;
+    common_h = (nTr_h + H_h):nAll_h;
+    rmse_h   = squeeze(sqrt(mean(E_h(common_h, :, :).^2, 1, 'omitnan')));   % H_h x nF_h
+
+    figure('Name', 'ML models: Error vs horizon (hourly)');
+    hold on;
+    plot(1:H_h, rmse_h(:, 1:nML), 'LineWidth', 1.2);
+    plot(1:H_h, rmse_h(:, end), 'k--', 'LineWidth', 2);
+    xlabel('Horizon (hours ahead)');
+    ylabel('RMSE (kW)');
+    grid on;
+    title('ML forecast error vs. horizon (hourly, rolling origin, 2014)');
+    legend(namesML, 'Interpreter', 'none', 'Location', 'eastoutside');
+    hold off;
+
+    hShow_h = [1 24 168 H_h];
+    hShow_h = hShow_h(hShow_h <= H_h);
+    T_h = array2table(rmse_h(hShow_h, :)', 'VariableNames', "h" + hShow_h);
+    T_h = addvars(T_h, namesML, 'Before', 1, 'NewVariableNames', 'Model');
+    T_h.MeanRMSE = mean(rmse_h, 1)';
+    T_h = sortrows(T_h, 'MeanRMSE');
+end
 
 %% Functions
 function f = forecastGeneric(mdl, hh, yN_hist, X_hist, X_fut)
@@ -171,7 +253,9 @@ function f = gbtForecast(mdl, hh, yN_hist, X_fut)
     buf = yN_hist(:);
     n = numel(buf);
     f   = zeros(hh, 1);
-    buf(end + hh) = 0;    % pre-extend (will be overwritten step by step)
+    % pre-extend
+    % will be overwritten step by step
+    buf(end + hh) = 0;
     for h = 1:hh
         t    = n + h;
         lagF = arrayfun(@(l) buf(t - l), lags);
@@ -227,5 +311,20 @@ function X = fourierX(t, K, m)
     for k = 1:K
         X(:, 2 * k - 1) = sin(2 * pi * k * t / m);
         X(:, 2 * k)   = cos(2 * pi * k * t / m);
+    end
+end
+
+function X = buildX_h(dates, t0, K, m, regType)
+    dates = dates(:);
+    X   = fourierX(hours(dates - t0), K, m);
+    dow = weekday(dates);
+    switch regType
+        case "dow"
+            D = dummyvar(categorical(dow, 1:7));
+            X = [X, D(:, 2:7)];
+        case "sunday"
+            X = [X, double(dow == 1)];
+        case "weekend"
+            X = [X, double(dow == 1 | dow == 7)];
     end
 end
