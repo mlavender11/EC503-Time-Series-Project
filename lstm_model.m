@@ -44,17 +44,18 @@ yTrain     = (yTrainRaw - yTrainMean) / yTrainStd;
 yTest      = (yTestRaw  - yTrainMean) / yTrainStd;
 
 %% Prepare training sequences
-% Sliding window: input  y(i:i+window_len-1), target y(i+1:i+window_len)
-% Stored as [1 x window_len x window_count] for trainNetwork
+% Sliding window: input  y(i:i+window_len-1), target y(i+window_len:i+window_len+horizon-1)
+% Stored as [1 x window_len x window_count] / [horizon x window_count] for trainNetwork
 window_len   = 168;                       % 1 week of hourly data
+horizon      = 24;                        % direct 24-hour forecast
 N        = numel(yTrain);
-window_count = N - window_len;
+window_count = N - window_len - horizon + 1;
 
 XL = zeros(1, window_len, window_count, 'single');
-YL = zeros(1, window_len, window_count, 'single');
+YL = zeros(horizon, window_count, 'single');
 for i = 1:window_count
     XL(1, :, i) = yTrain(i:i + window_len - 1);
-    YL(1, :, i) = yTrain(i + 1:i + window_len);
+    YL(:, i)    = yTrain(i + window_len : i + window_len + horizon - 1);
 end
 
 %% Training options
@@ -69,8 +70,8 @@ opts_train = trainingOptions('adam', ...
 fprintf('Training LSTM ... ');
 lstmLayers = [ ...
               sequenceInputLayer(1)
-              lstmLayer(64, 'OutputMode', 'sequence')
-              fullyConnectedLayer(1)
+              lstmLayer(64, 'OutputMode', 'last')
+              fullyConnectedLayer(horizon)
               regressionLayer];
 lstmNet = trainNetwork(XL, YL, lstmLayers, opts_train);
 fprintf('done.\n');
@@ -79,44 +80,19 @@ fprintf('done.\n');
 fprintf('Training GRU  ... ');
 gruLayers = [ ...
              sequenceInputLayer(1)
-             gruLayer(64, 'OutputMode', 'sequence')
-             fullyConnectedLayer(1)
+             gruLayer(64, 'OutputMode', 'last')
+             fullyConnectedLayer(horizon)
              regressionLayer];
 gruNet = trainNetwork(XL, YL, gruLayers, opts_train);
 fprintf('done.\n');
 
-%% Quick test-set sanity check (1-step ahead)
-L = 28;   % warm-up length used in forecasting
-yAll_ = [yTrain; yTest];
-nTe   = numel(yTest);
-
-rmse1step = @(net) evalRMSE(net, yTrain, yTest, L);
-fprintf('LSTM test 1-step RMSE (norm): %.4f\n', rmse1step(lstmNet));
-fprintf('GRU  test 1-step RMSE (norm): %.4f\n', rmse1step(gruNet));
-
 %% Save
 models = { ...
-          'LSTM', struct('type', 'LSTM', 'net', lstmNet, 'L', 28), []
-          'GRU',  struct('type', 'GRU', 'net', gruNet, 'L', 28), [] };
+          'LSTM', struct('type', 'LSTM', 'net', lstmNet, 'horizon', horizon, 'window', window_len), []
+          'GRU',  struct('type', 'GRU',  'net', gruNet,  'horizon', horizon, 'window', window_len), [] };
 
 save('lstm_models.mat', 'models', ...
      'yTrain', 'yTest', 'yTrainRaw', 'yTestRaw', ...
      'timeTrain', 'timeTest', 'yTrainMean', 'yTrainStd');
 fprintf('Saved lstm_models.mat\n');
 
-%% Helper: 1-step-ahead RMSE on test set
-function r = evalRMSE(net, yTrain, yTest, L)
-    nTe   = numel(yTest);
-    yAll_ = [yTrain; yTest];
-    errs  = zeros(nTe, 1);
-    for i = 1:nTe
-        idx    = numel(yTrain) + i;
-        warmup = yAll_(idx - L:idx - 1);
-        net2   = resetState(net);
-        warmSeq   = reshape(warmup(1:end - 1), 1, 1, L - 1);
-        [net2, ~] = predictAndUpdateState(net2, warmSeq);
-        [~, yhat] = predictAndUpdateState(net2, reshape(warmup(end), 1, 1, 1));
-        errs(i)   = double(yhat) - yAll_(idx);
-    end
-    r = sqrt(mean(errs.^2));
-end
