@@ -55,7 +55,7 @@ XL = zeros(1, window_len, window_count, 'single');
 YL = zeros(horizon, window_count, 'single');
 for i = 1:window_count
     XL(1, :, i) = yTrain(i:i + window_len - 1);
-    YL(:, i)    = yTrain(i + window_len : i + window_len + horizon - 1);
+    YL(:, i)    = yTrain(i + window_len:i + window_len + horizon - 1);
 end
 
 %% Training options
@@ -95,4 +95,3 @@ save('lstm_models.mat', 'models', ...
      'yTrain', 'yTest', 'yTrainRaw', 'yTestRaw', ...
      'timeTrain', 'timeTest', 'yTrainMean', 'yTrainStd');
 fprintf('Saved lstm_models.mat\n');
-
