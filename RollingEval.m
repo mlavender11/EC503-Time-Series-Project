@@ -265,16 +265,18 @@ function f = gbtForecast(mdl, hh, yN_hist, X_fut)
 end
 
 function f = lstmForecast(mdl, hh, yN_hist)
-    net = resetState(mdl.net);
-    L   = min(mdl.L, numel(yN_hist) - 1);
-    warmSeq   = reshape(yN_hist(end - L:end - 1), 1, 1, L);
-    [net, ~]  = predictAndUpdateState(net, warmSeq);
-    f    = zeros(hh, 1);
-    prev = yN_hist(end);
-    for h = 1:hh
-        [net, yhat] = predictAndUpdateState(net, reshape(prev, 1, 1, 1));
-        f(h) = double(yhat);
-        prev = f(h);
+    horizon = mdl.horizon;
+    win     = mdl.window;
+    buf = yN_hist(:);
+    f   = zeros(hh, 1);
+    h   = 1;
+    while h <= hh
+        chunk    = min(horizon, hh - h + 1);
+        inputSeq = reshape(buf(end - win + 1:end), 1, win);
+        yhat     = predict(mdl.net, inputSeq);     % [horizon x 1]
+        f(h:h + chunk - 1) = yhat(1:chunk);
+        buf = [buf; yhat(1:chunk)];
+        h   = h + chunk;
     end
 end
 
