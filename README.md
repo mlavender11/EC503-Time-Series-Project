@@ -35,27 +35,13 @@ daily averages, with 2012–2013 as training data and 2014 as the test set.
 
 ---
 
-## Script Execution Order
-
-Run the scripts in the following order. Each script saves a `.mat` file that
-the next script reads.
-
-```
-SARIMA.m        -> sarima_models.mat
-gbt_model.m     -> gbt_models.mat
-lstm_model.m    -> lstm_models.mat
-RollingEval.m   (reads all three .mat files)
-refit.m         (reads all three .mat files)
-```
-
-### 1. `SARIMA.m`
+### 1. `sarimax_live.m`
 Fits a grid of regARIMA(p,0,q)×(P,0,Q)₇ models with Fourier + day-of-week
-regressors. Saves the best models (by AIC/BIC) in `sarima_models.mat`.
+regressors. Interactive script that shows iterative process through feature selection, cross validation, and testing.
 
-### 2. `gbt_model.m`
-Trains a gradient-boosted trees (LSBoost, 100 cycles) model on a 7-feature
-matrix: `[y(t-1), y(t-7), sin(2πt/m), cos(2πt/m), sin(4πt/m), cos(4πt/m),
-isSunday(t)]`. Saves the trained model in `gbt_models.mat`.
+### 2. `gbt_live.m`
+Trains a gradient-boosted tree model. Similar to sarimax_live.m, this script shows the iterative process of
+feature selection, cross validation, testing, and plotting.
 
 ### 3. `lstm_model.m`
 Trains two univariate sequence models (LSTM-64 and GRU-64) using Adam for
@@ -69,42 +55,6 @@ Produces:
 - Error-vs-horizon curves for all models + seasonal naive benchmark
 - Model comparison table sorted by mean RMSE
 - Forecast path plots
-
-### 5. `refit.m`
-Tests four refit schedules (never / monthly / weekly / daily) on the top
-SARIMA models by training BIC plus all ML models. ML models are refitted by
-re-training on the expanding window (GBT: full retrain; LSTM/GRU: 5-epoch
-fine-tune). Produces refit comparison tables and parameter-drift plots.
-
----
-
-## Results Summary
-
-Results below are from rolling-origin evaluation on the 2014 test set
-(horizons 1, 7, 14, 28 days ahead). RMSE in kW.
-
-### Table 1 — Model Comparison (RollingEval, no refit)
-
-| Model | h=1 | h=7 | h=14 | h=28 | Mean RMSE |
-|---|---|---|---|---|---|
-| SARIMA (best) | — | — | — | — | — |
-| GBT (Fourier+Sunday) | — | — | — | — | — |
-| LSTM | — | — | — | — | — |
-| GRU | — | — | — | — | — |
-| Seasonal naive | — | — | — | — | — |
-
-*(Fill in after running `RollingEval.m`.)*
-
-### Table 2 — Refit Schedule Effect (refit.m, best SARIMA model)
-
-| Refit schedule | h=1 | h=7 | h=14 | h=28 | Mean RMSE |
-|---|---|---|---|---|---|
-| Never | — | — | — | — | — |
-| Monthly | — | — | — | — | — |
-| Weekly | — | — | — | — | — |
-| Daily | — | — | — | — | — |
-
-*(Fill in after running `refit.m`.)*
 
 ---
 
